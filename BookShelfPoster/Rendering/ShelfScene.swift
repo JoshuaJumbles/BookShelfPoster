@@ -10,6 +10,8 @@ struct ShelfScene {
         var dimensions: BookDimensions
         var display: ShelfPlacement.Display
         var cover: UIImage?
+        /// A straightened photo of the real spine, if the user took one.
+        var spine: UIImage?
         var palette: SpinePalette
     }
 

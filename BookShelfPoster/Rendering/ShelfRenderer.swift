@@ -173,6 +173,19 @@ struct ShelfRenderer {
         let rect = CGRect(x: 0, y: -height, width: width, height: height)
         drawBody(rect, color: book.palette.background, ctx)
 
+        if let photo = book.spine, photo.size.width > 0, photo.size.height > 0 {
+            ctx.saveGState()
+            ctx.clip(to: rect)
+            let fillScale = max(width / photo.size.width, height / photo.size.height)
+            let size = CGSize(width: photo.size.width * fillScale, height: photo.size.height * fillScale)
+            photo.draw(in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
+                                  width: size.width, height: size.height))
+            ctx.restoreGState()
+            // A photo already carries its own lighting; just seat it on the shelf.
+            fill(rect, vertical: false, ctx, stops: [(0, 0.18), (0.1, 0), (0.9, 0), (1, 0.2)])
+            return
+        }
+
         if StableRandom.unit(book.key, salt: "band") > 0.4 {
             ctx.setFillColor(book.palette.foreground.withAlphaComponent(0.8).cgColor)
             for fraction in [0.04, 0.95] {

@@ -6,19 +6,22 @@ import UIKit
 final class ArtworkCache {
     struct Art {
         var cover: UIImage?
+        var spine: UIImage?
         var palette: SpinePalette?
     }
 
-    private var cache: [PersistentIdentifier: (assetDate: Date?, art: Art)] = [:]
+    private var cache: [PersistentIdentifier: (stamp: [Date?], art: Art)] = [:]
 
     func art(for book: Book) -> Art {
-        let asset = book.asset(for: .frontCover)
-        if let cached = cache[book.persistentModelID], cached.assetDate == asset?.createdAt {
+        let coverAsset = book.asset(for: .frontCover), spineAsset = book.asset(for: .spine)
+        let stamp = [coverAsset?.createdAt, spineAsset?.createdAt]
+        if let cached = cache[book.persistentModelID], cached.stamp == stamp {
             return cached.art
         }
-        let cover = asset.flatMap { UIImage(data: $0.imageData) }
-        let art = Art(cover: cover, palette: cover?.cgImage.flatMap(SpinePalette.extract))
-        cache[book.persistentModelID] = (asset?.createdAt, art)
+        let cover = coverAsset.flatMap { UIImage(data: $0.imageData) }
+        let spine = spineAsset.flatMap { UIImage(data: $0.imageData) }
+        let art = Art(cover: cover, spine: spine, palette: cover?.cgImage.flatMap(SpinePalette.extract))
+        cache[book.persistentModelID] = (stamp, art)
         return art
     }
 }
@@ -38,12 +41,21 @@ extension ShelfScene {
                 // Only portrait art says anything about the book's proportions.
                 let aspect = art.cover.map { Double($0.size.width / $0.size.height) }
                     .flatMap { $0 < 0.9 ? $0 : nil }
+                var dimensions = BookDimensions.estimate(
+                    key: key, pageCount: book.pageCount, knownHeight: book.heightInches,
+                    knownThickness: book.thicknessInches, coverAspect: aspect
+                )
+                // A photographed spine shows the book's true proportions.
+                if book.thicknessInches == nil, let spine = art.spine, spine.size.height > 0 {
+                    let spineAspect = Double(spine.size.width / spine.size.height)
+                    dimensions.thickness = min(3, max(0.3, dimensions.height * spineAspect))
+                }
                 return ShelfScene.Book(
                     key: key, title: book.title, author: book.author,
-                    dimensions: .estimate(key: key, pageCount: book.pageCount, knownHeight: book.heightInches,
-                                          knownThickness: book.thicknessInches, coverAspect: aspect),
+                    dimensions: dimensions,
                     display: placement.display,
                     cover: art.cover,
+                    spine: art.spine,
                     palette: art.palette ?? .fallback(key: key)
                 )
             }

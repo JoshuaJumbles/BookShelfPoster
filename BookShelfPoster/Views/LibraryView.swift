@@ -6,6 +6,9 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Book.addedAt) private var books: [Book]
     @State private var isSearching = false
+    @State private var filter = LibraryFilter.all
+
+    private var visibleBooks: [Book] { books.filter(filter.matches) }
 
     var body: some View {
         NavigationStack {
@@ -21,16 +24,33 @@ struct LibraryView: View {
                     }
                 } else {
                     List {
-                        ForEach(books) { book in
-                            BookRow(book: book)
+                        ForEach(visibleBooks) { book in
+                            NavigationLink(value: book) {
+                                BookRow(book: book)
+                            }
                         }
                         .onDelete(perform: delete)
+                    }
+                    .overlay {
+                        if visibleBooks.isEmpty {
+                            ContentUnavailableView("Nothing missing", systemImage: "checkmark.circle",
+                                                   description: Text("Every book has this artwork."))
+                        }
                     }
                 }
             }
             .navigationTitle("Library")
+            .navigationDestination(for: Book.self) { book in
+                BookDetailView(book: book)
+            }
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Menu("Filter", systemImage: filter == .all
+                         ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+                        Picker("Show", selection: $filter) {
+                            ForEach(LibraryFilter.allCases) { Text($0.rawValue) }
+                        }
+                    }
                     Button("Add books", systemImage: "plus") { isSearching = true }
                 }
             }
@@ -42,7 +62,7 @@ struct LibraryView: View {
 
     private func delete(at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(books[index])
+            modelContext.delete(visibleBooks[index])
         }
     }
 }

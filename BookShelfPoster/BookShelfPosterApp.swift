@@ -5,7 +5,7 @@ import SwiftUI
 struct BookShelfPosterApp: App {
     var body: some Scene {
         WindowGroup {
-            LibraryView()
+            RootView()
         }
         .modelContainer(for: [Book.self, Shelf.self])
     }

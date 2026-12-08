@@ -6,6 +6,7 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Book.addedAt) private var books: [Book]
     @State private var isSearching = false
+    @State private var isImporting = false
     @State private var filter = LibraryFilter.all
 
     private var visibleBooks: [Book] { books.filter(filter.matches) }
@@ -51,11 +52,17 @@ struct LibraryView: View {
                             ForEach(LibraryFilter.allCases) { Text($0.rawValue) }
                         }
                     }
-                    Button("Add books", systemImage: "plus") { isSearching = true }
+                    Menu("Add books", systemImage: "plus") {
+                        Button("Search Catalogue", systemImage: "magnifyingglass") { isSearching = true }
+                        Button("Import List", systemImage: "list.bullet.rectangle") { isImporting = true }
+                    }
                 }
             }
             .sheet(isPresented: $isSearching) {
                 CatalogueSearchView()
+            }
+            .sheet(isPresented: $isImporting) {
+                ListImportView()
             }
         }
     }

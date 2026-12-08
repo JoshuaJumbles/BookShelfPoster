@@ -28,9 +28,10 @@ final class ArtworkCache {
 
 extension ShelfScene {
     /// Builds the drawable scene for a saved shelf. `books` lines up with
-    /// `shelf.shelvedPlacements`.
+    /// `shelf.shelvedPlacements`. `printCovers` swaps in sharper cover art
+    /// for the books it names.
     @MainActor
-    init(shelf: Shelf, artwork: ArtworkCache) {
+    init(shelf: Shelf, artwork: ArtworkCache, printCovers: [PersistentIdentifier: UIImage] = [:]) {
         self.init(
             posterSize: CGSize(width: shelf.posterWidthInches, height: shelf.posterHeightInches),
             finish: shelf.finish,
@@ -54,7 +55,7 @@ extension ShelfScene {
                     key: key, title: book.title, author: book.author,
                     dimensions: dimensions,
                     display: placement.display,
-                    cover: art.cover,
+                    cover: printCovers[book.persistentModelID] ?? art.cover,
                     spine: art.spine,
                     palette: art.palette ?? .fallback(key: key)
                 )

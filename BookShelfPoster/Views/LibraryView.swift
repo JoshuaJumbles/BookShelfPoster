@@ -5,6 +5,7 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Book.addedAt) private var books: [Book]
+    @State private var isSearching = false
 
     var body: some View {
         NavigationStack {
@@ -15,7 +16,7 @@ struct LibraryView: View {
                     } description: {
                         Text("Books you add will appear here, ready to place on a shelf.")
                     } actions: {
-                        Button("Add sample books") { SampleData.insert(into: modelContext) }
+                        Button("Add books") { isSearching = true }
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
@@ -28,6 +29,14 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Add books", systemImage: "plus") { isSearching = true }
+                }
+            }
+            .sheet(isPresented: $isSearching) {
+                CatalogueSearchView()
+            }
         }
     }
 
@@ -42,12 +51,15 @@ private struct BookRow: View {
     let book: Book
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(book.title).font(.headline)
-            Text(book.author).font(.subheadline).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                ForEach(BookAsset.Face.allCases, id: \.self) { face in
-                    AssetChip(face: face, source: book.asset(for: face)?.source)
+        HStack(spacing: 12) {
+            CoverThumbnail(imageData: book.asset(for: .frontCover)?.imageData)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title).font(.headline)
+                Text(book.author).font(.subheadline).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    ForEach(BookAsset.Face.allCases, id: \.self) { face in
+                        AssetChip(face: face, source: book.asset(for: face)?.source)
+                    }
                 }
             }
         }

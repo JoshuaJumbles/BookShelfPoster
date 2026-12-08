@@ -12,6 +12,8 @@ final class Book {
     /// estimates anything that is missing.
     var heightInches: Double?
     var thicknessInches: Double?
+    /// Identifier of the catalogue entry this book was added from.
+    var catalogueID: String?
     /// Full-resolution cover location, used at print time.
     var hiResCoverURL: URL?
     var addedAt: Date

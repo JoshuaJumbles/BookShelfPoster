@@ -6,8 +6,8 @@ struct RootView: View {
             Tab("Library", systemImage: "books.vertical") {
                 LibraryView()
             }
-            Tab("Shelf", systemImage: "square.split.2x2") {
-                ShelfPreviewView()
+            Tab("Shelves", systemImage: "square.split.2x2") {
+                ShelvesView()
             }
         }
     }

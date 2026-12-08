@@ -14,6 +14,8 @@ struct ShelfLayout: Equatable, Sendable {
         var index: Int
         /// Left edge of the slot; the book stands on the row's `floorY`.
         var x: Double
+        /// The space the book occupies, for hit testing and highlights.
+        var frame: CGRect = .zero
     }
 
     struct Row: Equatable, Sendable {
@@ -98,7 +100,13 @@ struct ShelfLayout: Equatable, Sendable {
             return Row(
                 cubby: CGRect(x: left, y: y, width: innerWidth, height: cubbyHeight),
                 board: CGRect(x: left, y: y + cubbyHeight, width: innerWidth, height: Metrics.board),
-                slots: slots.map { Slot(index: $0.index, x: left + $0.x) }
+                slots: slots.map { slot in
+                    let item = items[slot.index]
+                    let height = item.dimensions.height * scale
+                    return Slot(index: slot.index, x: left + slot.x,
+                                frame: CGRect(x: left + slot.x, y: y + cubbyHeight - height,
+                                              width: footprint(of: item) * scale, height: height))
+                }
             )
         }
         return ShelfLayout(

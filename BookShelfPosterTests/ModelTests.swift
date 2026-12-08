@@ -39,6 +39,60 @@ struct ModelTests {
         #expect(shelf.orderedPlacements.map { $0.book?.title } == ["First", "Second", "Third"])
     }
 
+    private func shelf(with titles: [String], in context: ModelContext) -> Shelf {
+        let shelf = Shelf(name: "Favourites")
+        context.insert(shelf)
+        for title in titles {
+            let book = Book(title: title, author: "Author")
+            context.insert(book)
+            shelf.add(book)
+        }
+        return shelf
+    }
+
+    private func titles(on shelf: Shelf) -> [String?] {
+        shelf.orderedPlacements.map { $0.book?.title }
+    }
+
+    @Test func movingABookByOneSwapsNeighboursAndStopsAtTheEnds() throws {
+        let shelf = shelf(with: ["A", "B", "C"], in: try makeContext())
+        let first = try #require(shelf.orderedPlacements.first)
+
+        shelf.move(first, by: 1)
+        #expect(titles(on: shelf) == ["B", "A", "C"])
+        shelf.move(first, by: 5)
+        #expect(titles(on: shelf) == ["B", "C", "A"])
+        shelf.move(first, by: -9)
+        #expect(titles(on: shelf) == ["A", "B", "C"])
+        #expect(shelf.orderedPlacements.map(\.order) == [0, 1, 2])
+    }
+
+    @Test func listStyleMoveMatchesOnMoveSemantics() throws {
+        let shelf = shelf(with: ["A", "B", "C", "D"], in: try makeContext())
+
+        shelf.move(fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        #expect(titles(on: shelf) == ["B", "C", "A", "D"])
+        shelf.move(fromOffsets: IndexSet(integer: 3), toOffset: 0)
+        #expect(titles(on: shelf) == ["D", "B", "C", "A"])
+    }
+
+    @Test func removingABookClosesTheGap() throws {
+        let shelf = shelf(with: ["A", "B", "C"], in: try makeContext())
+        let middle = shelf.orderedPlacements[1]
+
+        shelf.remove(middle)
+        #expect(titles(on: shelf) == ["A", "C"])
+        #expect(shelf.orderedPlacements.map(\.order) == [0, 1])
+        #expect(shelf.contains(try #require(middle.book)) == false)
+    }
+
+    @Test func posterSizeRoundTripsThroughStoredInches() throws {
+        let shelf = Shelf(name: "Wide")
+        shelf.posterSize = .landscape
+        #expect(shelf.posterWidthInches == 36)
+        #expect(shelf.posterSize == .landscape)
+    }
+
     @Test func deletingBookRemovesItsPlacements() throws {
         let context = try makeContext()
         let shelf = Shelf(name: "Favourites")

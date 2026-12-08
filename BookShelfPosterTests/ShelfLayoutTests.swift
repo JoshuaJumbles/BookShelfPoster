@@ -32,6 +32,19 @@ struct ShelfLayoutTests {
         }
     }
 
+    @Test func slotFramesSitOnTheShelfWithoutOverlapping() {
+        let layout = ShelfLayout.compute(items: items(30), posterSize: poster)
+        for row in layout.rows {
+            for (slot, next) in zip(row.slots, row.slots.dropFirst()) {
+                #expect(slot.frame.maxX <= next.frame.minX + 0.0001)
+            }
+            for slot in row.slots {
+                #expect(abs(slot.frame.maxY - row.floorY) < 0.0001)
+                #expect(slot.frame.minY >= row.cubby.minY)
+            }
+        }
+    }
+
     @Test func moreBooksAreDrawnSmaller() {
         let few = ShelfLayout.compute(items: items(10), posterSize: poster)
         let many = ShelfLayout.compute(items: items(120), posterSize: poster)

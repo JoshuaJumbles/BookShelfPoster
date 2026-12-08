@@ -38,4 +38,39 @@ final class Shelf {
         placements.append(placement)
         return placement
     }
+
+    func contains(_ book: Book) -> Bool {
+        placements.contains { $0.book === book }
+    }
+
+    /// Moves a book `delta` places along the shelf, stopping at either end.
+    func move(_ placement: ShelfPlacement, by delta: Int) {
+        var ordered = orderedPlacements
+        guard let index = ordered.firstIndex(where: { $0 === placement }) else { return }
+        let target = min(max(index + delta, 0), ordered.count - 1)
+        ordered.insert(ordered.remove(at: index), at: target)
+        renumber(ordered)
+    }
+
+    /// List-style reordering, with the same semantics as `onMove`.
+    func move(fromOffsets offsets: IndexSet, toOffset destination: Int) {
+        let ordered = orderedPlacements
+        let moving = offsets.map { ordered[$0] }
+        var remaining = ordered.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+        remaining.insert(contentsOf: moving, at: destination - offsets.filter { $0 < destination }.count)
+        renumber(remaining)
+    }
+
+    /// Takes a book off the shelf. The caller deletes the placement from
+    /// its model context.
+    func remove(_ placement: ShelfPlacement) {
+        placements.removeAll { $0 === placement }
+        renumber(orderedPlacements)
+    }
+
+    private func renumber(_ ordered: [ShelfPlacement]) {
+        for (index, placement) in ordered.enumerated() {
+            placement.order = index
+        }
+    }
 }

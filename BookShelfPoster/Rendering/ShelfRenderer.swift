@@ -3,8 +3,9 @@ import UIKit
 /// Draws a `ShelfScene` with Core Graphics. The same code path serves the
 /// screen and print export: callers choose how many points make an inch.
 ///
-/// Must be called with a current UIKit graphics context (top-left origin),
-/// as provided by `UIGraphicsImageRenderer` and `UIGraphicsPDFRenderer`.
+/// Must be called with a current UIKit bitmap context (top-left origin),
+/// as provided by `UIGraphicsImageRenderer`. Drawing straight into a PDF
+/// context loses the translucent gradients, so PDF export embeds a bitmap.
 @MainActor
 struct ShelfRenderer {
     let scene: ShelfScene

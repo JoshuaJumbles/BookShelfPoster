@@ -9,6 +9,11 @@ struct ShelfEditorView: View {
     @State private var selection: ShelfPlacement?
     @State private var isChoosingBooks = false
     @State private var artwork = ArtworkCache()
+    @State private var isExporting = false
+    @State private var exported: PosterExporter.Output?
+    @State private var exportFailed = false
+
+    var catalogue: any BookCatalogue = AppleCatalogue()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +44,12 @@ struct ShelfEditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Books", systemImage: "books.vertical") { isChoosingBooks = true }
+                Menu("Export", systemImage: "square.and.arrow.up") {
+                    ForEach(PosterExporter.Format.allCases) { format in
+                        Button("Export \(format.displayName)") { export(format) }
+                    }
+                }
+                .disabled(shelf.shelvedPlacements.isEmpty || isExporting)
                 Menu("Options", systemImage: "slider.horizontal.3") {
                     Picker("Finish", selection: $shelf.finish) {
                         ForEach(Shelf.Finish.allCases, id: \.self) { Text($0.displayName) }
@@ -51,6 +62,17 @@ struct ShelfEditorView: View {
         }
         .sheet(isPresented: $isChoosingBooks) {
             ShelfBooksView(shelf: shelf)
+        }
+        .sheet(item: $exported) { ExportResultView(output: $0) }
+        .overlay {
+            if isExporting {
+                ProgressView("Preparing poster…")
+                    .padding(24)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            }
+        }
+        .alert("Couldn't export the poster", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
         }
     }
 
@@ -91,6 +113,21 @@ struct ShelfEditorView: View {
         }
         return ([shelf.finish.rawValue, shelf.posterSize.rawValue, "\(Int(ppi * 100))"] + books)
             .joined(separator: "|")
+    }
+
+    /// Fetches full-resolution covers where they help, then renders the file.
+    private func export(_ format: PosterExporter.Format) {
+        isExporting = true
+        Task {
+            let covers = await PrintArtwork.hiResCovers(for: shelf, catalogue: catalogue)
+            let scene = ShelfScene(shelf: shelf, artwork: artwork, printCovers: covers)
+            do {
+                exported = try PosterExporter.export(scene, named: shelf.name, as: format)
+            } catch {
+                exportFailed = true
+            }
+            isExporting = false
+        }
     }
 
     private func remove(_ placement: ShelfPlacement) {

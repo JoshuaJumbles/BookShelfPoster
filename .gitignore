@@ -1,0 +1,10 @@
+# Downloaded cover art is fetched at runtime, never committed
+prototype/covers/
+.claude/
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate

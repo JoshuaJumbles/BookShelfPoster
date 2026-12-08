@@ -1,0 +1,26 @@
+# One book per line: Title | Author
+# PLACEHOLDER LIST - replace with your own favourites, then run: python3 fetch_books.py
+Project Hail Mary | Andy Weir
+Dune | Frank Herbert
+The Name of the Wind | Patrick Rothfuss
+The Way of Kings | Brandon Sanderson
+Ready Player One | Ernest Cline
+The Martian | Andy Weir
+Children of Time | Adrian Tchaikovsky
+Piranesi | Susanna Clarke
+Circe | Madeline Miller
+The Hobbit | J.R.R. Tolkien
+Dungeon Crawler Carl | Matt Dinniman
+The Lies of Locke Lamora | Scott Lynch
+Born a Crime | Trevor Noah
+Sapiens | Yuval Noah Harari
+The Night Circus | Erin Morgenstern
+Neverwhere | Neil Gaiman
+World War Z | Max Brooks
+11/22/63 | Stephen King
+The Fifth Season | N.K. Jemisin
+A Gentleman in Moscow | Amor Towles
+Educated | Tara Westover
+The Song of Achilles | Madeline Miller
+Mistborn: The Final Empire | Brandon Sanderson
+Hyperion | Dan Simmons

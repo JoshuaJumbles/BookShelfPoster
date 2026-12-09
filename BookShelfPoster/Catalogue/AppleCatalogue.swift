@@ -2,7 +2,7 @@ import Foundation
 
 /// Searches Apple's public catalogue for both ebooks and audiobooks, and
 /// asks Open Library for page counts.
-struct AppleCatalogue: BookCatalogue {
+struct AppleCatalogue: BookCatalogue, PortraitCoverSource {
     var session: URLSession = .shared
 
     func search(_ term: String) async throws -> [CatalogueBook] {
@@ -33,6 +33,11 @@ struct AppleCatalogue: BookCatalogue {
         return Self.parsePageCount(data)
     }
 
+    /// Print editions only: one request, where `search` makes two.
+    func portraitEditions(matching term: String) async throws -> [CatalogueBook] {
+        try await results(for: term, format: .ebook)
+    }
+
     private func results(for term: String, format: CatalogueBook.Format) async throws -> [CatalogueBook] {
         var components = URLComponents(string: "https://itunes.apple.com/search")!
         components.queryItems = [
@@ -40,7 +45,11 @@ struct AppleCatalogue: BookCatalogue {
             URLQueryItem(name: "media", value: format.rawValue),
             URLQueryItem(name: "limit", value: "25"),
         ]
-        let (data, _) = try await session.data(from: components.url!)
+        let (data, response) = try await session.data(from: components.url!)
+        // Apple answers 403 or 429 once its per-minute allowance is used up.
+        guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else {
+            throw URLError(.badServerResponse)
+        }
         return try Self.parseSearch(data, format: format)
     }
 }

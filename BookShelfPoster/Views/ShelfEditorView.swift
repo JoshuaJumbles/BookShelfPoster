@@ -12,6 +12,8 @@ struct ShelfEditorView: View {
     @State private var isExporting = false
     @State private var exported: PosterExporter.Output?
     @State private var exportFailed = false
+    @State private var zoom: CGFloat = 1
+    @Environment(\.displayScale) private var displayScale
 
     var catalogue: any BookCatalogue = AppleCatalogue()
 
@@ -27,10 +29,11 @@ struct ShelfEditorView: View {
                 }
             } else {
                 GeometryReader { geometry in
-                    poster(fitting: geometry.size)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    let fitted = fittedPointsPerInch(in: geometry.size)
+                    ZoomableView(contentSize: paddedSize(pointsPerInch: fitted), zoom: $zoom) {
+                        poster(pointsPerInch: fitted).padding(Self.previewPadding)
+                    }
                 }
-                .padding()
                 if let selection, selection.shelf === shelf {
                     SelectionBar(shelf: shelf, placement: selection) { remove(selection) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -76,16 +79,34 @@ struct ShelfEditorView: View {
         }
     }
 
-    private func poster(fitting available: CGSize) -> some View {
+    private static let previewPadding: CGFloat = 16
+
+    /// Points per inch at which the whole poster fits the available space.
+    private func fittedPointsPerInch(in available: CGSize) -> CGFloat {
+        let size = shelf.posterSize.inches
+        let inset = Self.previewPadding * 2
+        return max(1, min((available.width - inset) / size.width,
+                          (available.height - inset) / size.height))
+    }
+
+    private func paddedSize(pointsPerInch ppi: CGFloat) -> CGSize {
+        let size = shelf.posterSize.inches
+        let inset = Self.previewPadding * 2
+        return CGSize(width: size.width * ppi + inset, height: size.height * ppi + inset)
+    }
+
+    /// The poster laid out at `ppi` points per inch. Its bitmap is drawn
+    /// more finely than that while the preview is zoomed in.
+    private func poster(pointsPerInch ppi: CGFloat) -> some View {
         let scene = ShelfScene(shelf: shelf, artwork: artwork)
         let layout = scene.layout
         let placements = shelf.shelvedPlacements
-        let ppi = max(1, min(available.width / scene.posterSize.width,
-                             available.height / scene.posterSize.height))
         let slots = layout.rows.flatMap(\.slots)
+        let renderPPI = PreviewZoom.renderPointsPerInch(
+            fitted: ppi, zoom: zoom, posterSize: scene.posterSize, displayScale: displayScale)
 
         return ZStack(alignment: .topLeading) {
-            PosterImage(scene: scene, pointsPerInch: ppi, renderKey: renderKey(ppi: ppi))
+            PosterImage(scene: scene, pointsPerInch: renderPPI, renderKey: renderKey(ppi: renderPPI))
             ForEach(slots, id: \.index) { slot in
                 let placement = placements[slot.index]
                 let isSelected = placement === selection

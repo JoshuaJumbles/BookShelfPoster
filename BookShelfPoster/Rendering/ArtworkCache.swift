@@ -32,11 +32,18 @@ extension ShelfScene {
     /// for the books it names.
     @MainActor
     init(shelf: Shelf, artwork: ArtworkCache, printCovers: [PersistentIdentifier: UIImage] = [:]) {
+        let sections = shelf.orderedSections
+        var sectionIndex: [ObjectIdentifier: Int] = [:]
+        for (index, section) in sections.enumerated() {
+            for placement in section.placements { sectionIndex[ObjectIdentifier(placement)] = index }
+        }
         self.init(
             posterSize: CGSize(width: shelf.posterWidthInches, height: shelf.posterHeightInches),
             finish: shelf.finish,
             books: shelf.shelvedPlacements.compactMap { placement in
                 guard let book = placement.book else { return nil }
+                // Books not yet filed in a section share a group of their own.
+                let section = sectionIndex[ObjectIdentifier(placement)] ?? -1
                 let key = book.title + "|" + book.author
                 let art = artwork.art(for: book)
                 // Only portrait art says anything about the book's proportions.
@@ -57,9 +64,12 @@ extension ShelfScene {
                     display: placement.display,
                     cover: printCovers[book.persistentModelID] ?? art.cover,
                     spine: art.spine,
-                    palette: art.palette ?? .fallback(key: key)
+                    palette: art.palette ?? .fallback(key: key),
+                    section: section
                 )
-            }
+            },
+            sectionNames: sections.map(\.name),
+            showsSectionLabels: shelf.showsSectionLabels
         )
     }
 }

@@ -58,8 +58,43 @@ struct ShelfRenderer {
                  stops: [(0, 0.42), (0.24, 0), (0.93, 0), (1, 0.35)])
             ctx.restoreGState()
             drawWood(row.board, horizontalGrain: true, ctx)
+            if scene.showsSectionLabels {
+                for span in row.spans where span.startsGroup {
+                    drawLabel(for: span, on: row.board, ctx)
+                }
+            }
         }
         ctx.restoreGState()
+    }
+
+    /// A small card on the shelf edge naming the section that starts above it.
+    private func drawLabel(for span: ShelfLayout.Span, on board: CGRect, _ ctx: CGContext) {
+        guard scene.sectionNames.indices.contains(span.group) else { return }
+        let name = scene.sectionNames[span.group].trimmingCharacters(in: .whitespaces)
+        let padding = 0.12, inset = 0.06
+        let available = span.labelLimit - span.minX - 0.1
+        guard !name.isEmpty, available > 0.6 else { return }
+
+        let height = board.height - 2 * inset
+        let text = fitted(name.uppercased(), fontName: "AvenirNext-DemiBold", color: UIColor(hex: 0x3a332b),
+                          maxSize: height * 0.62, maxWidth: available - 2 * padding)
+        let plate = CGRect(x: span.minX, y: board.minY + inset,
+                           width: text.size().width + 2 * padding, height: height)
+        let path = UIBezierPath(roundedRect: plate, cornerRadius: 0.035).cgPath
+
+        ctx.saveGState()
+        ctx.setShadow(offset: scaled(CGSize(width: 0, height: 0.012), ctx), blur: scaledLength(0.03, ctx),
+                      color: UIColor.black.withAlphaComponent(0.45).cgColor)
+        ctx.addPath(path)
+        ctx.setFillColor(UIColor(hex: 0xefe6d2).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        ctx.addPath(path)
+        ctx.setStrokeColor(UIColor(hex: 0x8a7a5c).cgColor)
+        ctx.setLineWidth(0.012)
+        ctx.strokePath()
+        draw(text, centeredAt: CGPoint(x: plate.midX, y: plate.midY))
     }
 
     // MARK: Furniture

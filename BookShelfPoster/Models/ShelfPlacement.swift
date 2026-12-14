@@ -8,10 +8,12 @@ final class ShelfPlacement {
         case spine, faceOut, leaning
     }
 
+    /// Position within the placement's section when arranged by hand.
     var order: Int
     var display: Display
     var book: Book?
     var shelf: Shelf?
+    var section: ShelfSection?
 
     init(order: Int, display: Display = .spine) {
         self.order = order

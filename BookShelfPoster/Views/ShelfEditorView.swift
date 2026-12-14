@@ -14,11 +14,17 @@ struct ShelfEditorView: View {
     @State private var exportFailed = false
     @State private var zoom: CGFloat = 1
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var catalogue: any BookCatalogue = AppleCatalogue()
 
     var body: some View {
-        VStack(spacing: 0) {
+        // A short screen (a phone on its side) has no height to spare, so
+        // the selection controls go beside the poster instead of under it.
+        let isShort = verticalSizeClass == .compact
+        let layout = isShort ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
             if shelf.shelvedPlacements.isEmpty {
                 ContentUnavailableView {
                     Label("Empty shelf", systemImage: "books.vertical")
@@ -35,8 +41,8 @@ struct ShelfEditorView: View {
                     }
                 }
                 if let selection, selection.shelf === shelf {
-                    SelectionBar(shelf: shelf, placement: selection) { remove(selection) }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    SelectionBar(shelf: shelf, placement: selection, isAtSide: isShort) { remove(selection) }
+                        .transition(.move(edge: isShort ? .trailing : .bottom).combined(with: .opacity))
                 }
             }
         }
@@ -44,6 +50,8 @@ struct ShelfEditorView: View {
         .animation(.snappy, value: selection)
         .navigationTitle($shelf.name)
         .navigationBarTitleDisplayMode(.inline)
+        // On a phone the tab bar would sit on top of the poster and its controls.
+        .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Books", systemImage: "books.vertical") { isChoosingBooks = true }
@@ -194,7 +202,11 @@ private struct PosterImage: View {
 private struct SelectionBar: View {
     @Bindable var shelf: Shelf
     @Bindable var placement: ShelfPlacement
+    /// Shown as a column beside the poster instead of a bar beneath it.
+    var isAtSide = false
     let remove: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(spacing: 10) {
@@ -206,39 +218,73 @@ private struct SelectionBar: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: 16) {
-                Button("Move left", systemImage: "arrow.left") { shelf.move(placement, by: -1) }
-                    .disabled(!shelf.canMove(placement, by: -1))
-                Picker("Pose", selection: $placement.display) {
-                    ForEach(ShelfPlacement.Display.allCases, id: \.self) { Text($0.displayName) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 360)
-                Button("Move right", systemImage: "arrow.right") { shelf.move(placement, by: 1) }
-                    .disabled(!shelf.canMove(placement, by: 1))
-                if shelf.sections.count > 1 {
-                    Menu("Move to section", systemImage: "folder") {
-                        let current = shelf.section(of: placement)
-                        ForEach(shelf.orderedSections) { section in
-                            Button {
-                                shelf.move(placement, to: section)
-                            } label: {
-                                if section === current {
-                                    Label(section.name, systemImage: "checkmark")
-                                } else {
-                                    Text(section.name)
-                                }
-                            }
-                        }
+            Group {
+                if sizeClass == .compact || isAtSide {
+                    // Too narrow for everything on one line.
+                    posePicker
+                    HStack(spacing: 16) {
+                        moveLeft
+                        moveRight
+                        Spacer()
+                        sectionMenu
+                        removeButton
+                    }
+                } else {
+                    HStack(spacing: 16) {
+                        moveLeft
+                        posePicker.frame(maxWidth: 360)
+                        moveRight
+                        sectionMenu
+                        removeButton
                     }
                 }
-                Button("Remove from shelf", systemImage: "trash", role: .destructive, action: remove)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
         }
         .padding()
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: isAtSide ? 280 : .infinity, maxHeight: isAtSide ? .infinity : nil)
         .background(.bar)
+    }
+
+    private var moveLeft: some View {
+        Button("Move left", systemImage: "arrow.left") { shelf.move(placement, by: -1) }
+            .disabled(!shelf.canMove(placement, by: -1))
+    }
+
+    private var moveRight: some View {
+        Button("Move right", systemImage: "arrow.right") { shelf.move(placement, by: 1) }
+            .disabled(!shelf.canMove(placement, by: 1))
+    }
+
+    private var posePicker: some View {
+        Picker("Pose", selection: $placement.display) {
+            ForEach(ShelfPlacement.Display.allCases, id: \.self) { Text($0.displayName) }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder
+    private var sectionMenu: some View {
+        if shelf.sections.count > 1 {
+            Menu("Move to section", systemImage: "folder") {
+                let current = shelf.section(of: placement)
+                ForEach(shelf.orderedSections) { section in
+                    Button {
+                        shelf.move(placement, to: section)
+                    } label: {
+                        if section === current {
+                            Label(section.name, systemImage: "checkmark")
+                        } else {
+                            Text(section.name)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var removeButton: some View {
+        Button("Remove from shelf", systemImage: "trash", role: .destructive, action: remove)
     }
 }

@@ -9,8 +9,8 @@ final class ShelfPlacement {
     }
 
     /// Position within the placement's section when arranged by hand.
-    var order: Int
-    var display: Display
+    var order: Int = 0
+    var display: Display = Display.spine
     var book: Book?
     var shelf: Shelf?
     var section: ShelfSection?

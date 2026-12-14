@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct ModelTests {
     private func makeContext() throws -> ModelContext {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: Book.self, Shelf.self, configurations: configuration)
         return ModelContext(container)
     }
@@ -19,7 +19,7 @@ struct ModelTests {
 
         let catalogue = BookAsset(face: .frontCover, source: .catalogue, imageData: Data([1]))
         let photo = BookAsset(face: .frontCover, source: .photo, imageData: Data([2]))
-        book.assets = [photo, catalogue]
+        book.assetList = [photo, catalogue]
 
         #expect(book.asset(for: .frontCover)?.source == .photo)
         #expect(book.asset(for: .spine) == nil)

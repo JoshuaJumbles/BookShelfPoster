@@ -22,6 +22,10 @@ Early. The repo currently holds:
 5. Spine and cover capture with the camera
 6. Print export
 
+## iCloud sync
+
+The library and shelves sync through the user's private iCloud database (container `iCloud.com.joshuajumbles.BookShelfPoster`). Without an iCloud account, or in a build without the entitlement, the app works from the local store only. The cloud icon on the Library and Shelves screens opens a status sheet with the latest sync activity and a shareable report.
+
 ## Running the prototype
 
 ```bash

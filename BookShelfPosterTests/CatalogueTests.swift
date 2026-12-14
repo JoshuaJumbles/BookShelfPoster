@@ -76,7 +76,7 @@ struct LibraryImporterTests {
     )
 
     private func makeContext() throws -> ModelContext {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return ModelContext(try ModelContainer(for: Book.self, Shelf.self, configurations: configuration))
     }
 

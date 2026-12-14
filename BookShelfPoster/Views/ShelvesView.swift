@@ -38,6 +38,7 @@ struct ShelvesView: View {
             }
             .navigationTitle("Shelves")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { SyncStatusButton() }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New shelf", systemImage: "plus", action: addShelf)
                 }

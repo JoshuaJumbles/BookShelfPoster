@@ -53,7 +53,7 @@ struct ShelfBooksView: View {
             }
             .onAppear {
                 shelf.adoptUnsectioned()
-                if shelf.sections.isEmpty { shelf.addSection(named: Shelf.defaultSectionName) }
+                if shelf.sectionList.isEmpty { shelf.addSection(named: Shelf.defaultSectionName) }
             }
         }
     }
@@ -69,7 +69,7 @@ struct ShelfBooksView: View {
             // Dragging only makes sense while the order is the user's own.
             .onMove(perform: section.sort == .manual ? { section.move(fromOffsets: $0, toOffset: $1) } : nil)
             .onDelete { remove(at: $0, in: section) }
-            if section.placements.isEmpty {
+            if section.placementList.isEmpty {
                 Text("No books yet").foregroundStyle(.secondary)
             }
         } header: {

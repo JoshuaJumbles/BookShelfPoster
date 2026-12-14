@@ -35,7 +35,7 @@ extension ShelfScene {
         let sections = shelf.orderedSections
         var sectionIndex: [ObjectIdentifier: Int] = [:]
         for (index, section) in sections.enumerated() {
-            for placement in section.placements { sectionIndex[ObjectIdentifier(placement)] = index }
+            for placement in section.placementList { sectionIndex[ObjectIdentifier(placement)] = index }
         }
         self.init(
             posterSize: CGSize(width: shelf.posterWidthInches, height: shelf.posterHeightInches),

@@ -45,6 +45,7 @@ struct LibraryView: View {
                 BookDetailView(book: book)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { SyncStatusButton() }
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu("Filter", systemImage: filter == .all
                          ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {

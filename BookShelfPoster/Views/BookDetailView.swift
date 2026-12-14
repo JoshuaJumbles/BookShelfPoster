@@ -53,12 +53,12 @@ struct BookDetailView: View {
     private func save(_ image: UIImage, for face: BookAsset.Face) {
         guard let data = image.jpegData(compressionQuality: 0.85) else { return }
         removePhoto(for: face)
-        book.assets.append(BookAsset(face: face, source: .photo, imageData: data))
+        book.assetList.append(BookAsset(face: face, source: .photo, imageData: data))
     }
 
     private func removePhoto(for face: BookAsset.Face) {
-        for asset in book.assets where asset.face == face && asset.source == .photo {
-            book.assets.removeAll { $0 === asset }
+        for asset in book.assetList where asset.face == face && asset.source == .photo {
+            book.assetList.removeAll { $0 === asset }
             modelContext.delete(asset)
         }
     }

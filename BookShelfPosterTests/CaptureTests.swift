@@ -50,14 +50,14 @@ struct PhotoProcessingTests {
 @MainActor
 struct LibraryFilterTests {
     @Test func filtersFindBooksMissingEachFace() throws {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let context = ModelContext(try ModelContainer(for: Book.self, Shelf.self, configurations: configuration))
         let bare = Book(title: "Bare", author: "A")
         let covered = Book(title: "Covered", author: "B")
         let complete = Book(title: "Complete", author: "C")
         [bare, covered, complete].forEach(context.insert)
-        covered.assets = [BookAsset(face: .frontCover, source: .catalogue, imageData: Data([1]))]
-        complete.assets = [BookAsset(face: .frontCover, source: .catalogue, imageData: Data([1])),
+        covered.assetList = [BookAsset(face: .frontCover, source: .catalogue, imageData: Data([1]))]
+        complete.assetList = [BookAsset(face: .frontCover, source: .catalogue, imageData: Data([1])),
                            BookAsset(face: .spine, source: .photo, imageData: Data([2]))]
 
         let all = [bare, covered, complete]

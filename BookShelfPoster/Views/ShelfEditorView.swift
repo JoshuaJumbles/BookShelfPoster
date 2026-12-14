@@ -141,11 +141,11 @@ struct ShelfEditorView: View {
     private func renderKey(ppi: CGFloat) -> String {
         let books = shelf.shelvedPlacements.map { placement in
             "\(placement.book?.persistentModelID.hashValue ?? 0):\(placement.display.rawValue)"
-                + ":\(placement.book?.assets.count ?? 0):\(placement.book?.pageCount ?? 0)"
+                + ":\(placement.book?.assetList.count ?? 0):\(placement.book?.pageCount ?? 0)"
         }
         // A separator between sections, so moving a book across one redraws.
         let sections = shelf.orderedSections.map { section in
-            "\(section.name):\(section.placements.count)"
+            "\(section.name):\(section.placementList.count)"
         }
         return ([shelf.finish.rawValue, shelf.posterSize.rawValue, "\(Int(ppi * 100))",
                  "\(shelf.showsSectionLabels)"] + sections + books)
@@ -213,7 +213,7 @@ private struct SelectionBar: View {
             Text(placement.book?.title ?? "")
                 .font(.headline)
                 .lineLimit(1)
-            if shelf.sections.count > 1, let section = shelf.section(of: placement) {
+            if shelf.sectionList.count > 1, let section = shelf.section(of: placement) {
                 Text(section.sort == .manual ? section.name : "\(section.name) · sorted by \(section.sort.displayName.lowercased())")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -266,7 +266,7 @@ private struct SelectionBar: View {
 
     @ViewBuilder
     private var sectionMenu: some View {
-        if shelf.sections.count > 1 {
+        if shelf.sectionList.count > 1 {
             Menu("Move to section", systemImage: "folder") {
                 let current = shelf.section(of: placement)
                 ForEach(shelf.orderedSections) { section in

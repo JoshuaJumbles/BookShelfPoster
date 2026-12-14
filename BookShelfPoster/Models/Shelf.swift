@@ -9,20 +9,32 @@ final class Shelf {
         case walnut, oak, white, black
     }
 
-    var name: String
-    var posterWidthInches: Double
-    var posterHeightInches: Double
-    var finish: Finish
-    var createdAt: Date
+    var name: String = ""
+    var posterWidthInches: Double = 18
+    var posterHeightInches: Double = 24
+    var finish: Finish = Finish.walnut
+    var createdAt: Date = Date.now
 
     /// Whether each section's name is shown on the shelf edge beneath it.
     var showsSectionLabels: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \ShelfPlacement.shelf)
-    var placements: [ShelfPlacement] = []
+    var placements: [ShelfPlacement]? = []
 
     @Relationship(deleteRule: .cascade, inverse: \ShelfSection.shelf)
-    var sections: [ShelfSection] = []
+    var sections: [ShelfSection]? = []
+
+    // iCloud sync needs every relationship to be optional; these keep the
+    // rest of the app working with plain arrays.
+    var placementList: [ShelfPlacement] {
+        get { placements ?? [] }
+        set { placements = newValue }
+    }
+
+    var sectionList: [ShelfSection] {
+        get { sections ?? [] }
+        set { sections = newValue }
+    }
 
     init(name: String, posterWidthInches: Double = 18, posterHeightInches: Double = 24,
          finish: Finish = .walnut, createdAt: Date = .now) {
@@ -36,14 +48,14 @@ final class Shelf {
     static let defaultSectionName = "Books"
 
     var orderedSections: [ShelfSection] {
-        sections.sorted { $0.order < $1.order }
+        sectionList.sorted { $0.order < $1.order }
     }
 
     /// Placements that belong to no section: shelves saved before sections
     /// existed. `adoptUnsectioned()` files them.
     private var unsectioned: [ShelfPlacement] {
-        let filed = Set(sections.flatMap(\.placements).map(ObjectIdentifier.init))
-        return placements.filter { !filed.contains(ObjectIdentifier($0)) }.sorted { $0.order < $1.order }
+        let filed = Set(sectionList.flatMap(\.placementList).map(ObjectIdentifier.init))
+        return placementList.filter { !filed.contains(ObjectIdentifier($0)) }.sorted { $0.order < $1.order }
     }
 
     /// Every placement in the order it appears on the poster.
@@ -52,7 +64,7 @@ final class Shelf {
     }
 
     func section(of placement: ShelfPlacement) -> ShelfSection? {
-        sections.first { section in section.placements.contains { $0 === placement } }
+        sectionList.first { section in section.placementList.contains { $0 === placement } }
     }
 
     /// Files any placement without a section at the front of the first
@@ -61,15 +73,15 @@ final class Shelf {
         let loose = unsectioned
         guard !loose.isEmpty else { return }
         let section = orderedSections.first ?? addSection(named: Self.defaultSectionName)
-        let existing = section.placements.sorted { $0.order < $1.order }
-        section.placements.append(contentsOf: loose)
+        let existing = section.placementList.sorted { $0.order < $1.order }
+        section.placementList.append(contentsOf: loose)
         section.renumber(loose + existing)
     }
 
     @discardableResult
     func addSection(named name: String) -> ShelfSection {
-        let section = ShelfSection(name: name, order: (sections.map(\.order).max() ?? -1) + 1)
-        sections.append(section)
+        let section = ShelfSection(name: name, order: (sectionList.map(\.order).max() ?? -1) + 1)
+        sectionList.append(section)
         return section
     }
 
@@ -89,12 +101,12 @@ final class Shelf {
         let ordered = orderedSections
         guard ordered.count > 1, let index = ordered.firstIndex(where: { $0 === section }) else { return }
         let heir = index > 0 ? ordered[index - 1] : ordered[1]
-        let books = section.placements.sorted { $0.order < $1.order }
-        let kept = heir.placements.sorted { $0.order < $1.order }
-        section.placements.removeAll()
-        heir.placements.append(contentsOf: books)
+        let books = section.placementList.sorted { $0.order < $1.order }
+        let kept = heir.placementList.sorted { $0.order < $1.order }
+        section.placementList.removeAll()
+        heir.placementList.append(contentsOf: books)
         heir.renumber(index > 0 ? kept + books : books + kept)
-        sections.removeAll { $0 === section }
+        sectionList.removeAll { $0 === section }
         for (order, section) in orderedSections.enumerated() { section.order = order }
     }
 
@@ -104,24 +116,24 @@ final class Shelf {
              display: ShelfPlacement.Display = .spine) -> ShelfPlacement {
         adoptUnsectioned()
         let section = section ?? orderedSections.last ?? addSection(named: Self.defaultSectionName)
-        let placement = ShelfPlacement(order: (section.placements.map(\.order).max() ?? -1) + 1, display: display)
+        let placement = ShelfPlacement(order: (section.placementList.map(\.order).max() ?? -1) + 1, display: display)
         placement.book = book
-        placements.append(placement)
-        section.placements.append(placement)
+        placementList.append(placement)
+        section.placementList.append(placement)
         return placement
     }
 
     func contains(_ book: Book) -> Bool {
-        placements.contains { $0.book === book }
+        placementList.contains { $0.book === book }
     }
 
     /// Moves a placement to the end of another section.
     func move(_ placement: ShelfPlacement, to section: ShelfSection, atStart: Bool = false) {
         guard let current = self.section(of: placement), current !== section else { return }
-        current.placements.removeAll { $0 === placement }
-        current.renumber(current.placements.sorted { $0.order < $1.order })
-        let existing = section.placements.sorted { $0.order < $1.order }
-        section.placements.append(placement)
+        current.placementList.removeAll { $0 === placement }
+        current.renumber(current.placementList.sorted { $0.order < $1.order })
+        let existing = section.placementList.sorted { $0.order < $1.order }
+        section.placementList.append(placement)
         section.renumber(atStart ? [placement] + existing : existing + [placement])
     }
 
@@ -145,7 +157,7 @@ final class Shelf {
     /// steps into the neighbouring section instead.
     func move(_ placement: ShelfPlacement, by delta: Int) {
         guard delta != 0, let section = section(of: placement) else { return }
-        var books = section.placements.sorted { $0.order < $1.order }
+        var books = section.placementList.sorted { $0.order < $1.order }
         if section.sort == .manual, let index = books.firstIndex(where: { $0 === placement }) {
             let target = min(max(index + delta, 0), books.count - 1)
             if target != index {
@@ -164,9 +176,9 @@ final class Shelf {
     /// its model context.
     func remove(_ placement: ShelfPlacement) {
         if let section = section(of: placement) {
-            section.placements.removeAll { $0 === placement }
-            section.renumber(section.placements.sorted { $0.order < $1.order })
+            section.placementList.removeAll { $0 === placement }
+            section.renumber(section.placementList.sorted { $0.order < $1.order })
         }
-        placements.removeAll { $0 === placement }
+        placementList.removeAll { $0 === placement }
     }
 }

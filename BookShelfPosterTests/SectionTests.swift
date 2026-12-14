@@ -25,7 +25,7 @@ struct SectionSortingTests {
 @MainActor
 struct SectionTests {
     private func makeContext() throws -> ModelContext {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: Book.self, Shelf.self, configurations: configuration)
         return ModelContext(container)
     }
@@ -47,7 +47,7 @@ struct SectionTests {
         shelf.add(book("Dune", in: context))
 
         #expect(shelf.orderedSections.map(\.name) == [Shelf.defaultSectionName])
-        #expect(shelf.orderedSections.first?.placements.count == 1)
+        #expect(shelf.orderedSections.first?.placementList.count == 1)
     }
 
     @Test func shelvesSavedBeforeSectionsKeepTheirOrder() throws {
@@ -58,17 +58,17 @@ struct SectionTests {
         for (order, title) in ["C", "A", "B"].enumerated() {
             let placement = ShelfPlacement(order: order)
             placement.book = book(title, in: context)
-            shelf.placements.append(placement)
+            shelf.placementList.append(placement)
         }
         #expect(titles(shelf.orderedPlacements) == ["C", "A", "B"])
 
         shelf.adoptUnsectioned()
-        #expect(shelf.sections.count == 1)
+        #expect(shelf.sectionList.count == 1)
         #expect(titles(shelf.orderedPlacements) == ["C", "A", "B"])
-        #expect(shelf.orderedSections.first?.placements.count == 3)
+        #expect(shelf.orderedSections.first?.placementList.count == 3)
 
         shelf.adoptUnsectioned()
-        #expect(shelf.sections.count == 1)
+        #expect(shelf.sectionList.count == 1)
     }
 
     @Test func sectionsAppearInOrderAndCanBeReordered() throws {
@@ -138,12 +138,12 @@ struct SectionTests {
         shelf.add(book("C", in: context), to: second)
 
         shelf.remove(second)
-        #expect(shelf.sections.count == 1)
+        #expect(shelf.sectionList.count == 1)
         #expect(titles(shelf.orderedPlacements) == ["A", "B", "C"])
-        #expect(shelf.placements.count == 3)
+        #expect(shelf.placementList.count == 3)
 
         shelf.remove(first)
-        #expect(shelf.sections.count == 1)
+        #expect(shelf.sectionList.count == 1)
     }
 
     @Test func removingABookTakesItOutOfItsSection() throws {
@@ -155,7 +155,7 @@ struct SectionTests {
 
         shelf.remove(placement)
         #expect(titles(shelf.orderedPlacements) == ["B"])
-        #expect(shelf.orderedSections.first?.placements.count == 1)
+        #expect(shelf.orderedSections.first?.placementList.count == 1)
     }
 }
 
@@ -209,5 +209,63 @@ struct SectionLayoutTests {
             }
         }
         #expect(layout.rows.flatMap(\.slots).count == 90)
+    }
+}
+
+@MainActor
+struct SyncTests {
+    private func entry(_ kind: SyncMonitor.Kind, ended: Date? = .now, succeeded: Bool = true) -> SyncMonitor.Entry {
+        SyncMonitor.Entry(id: UUID(), kind: kind, started: .now, ended: ended, succeeded: succeeded, error: nil)
+    }
+
+    @Test func snapshotSeesChangesMadeInAnotherContext() throws {
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: Book.self, Shelf.self, configurations: configuration)
+        let first = ModelContext(container)
+        let book = Book(title: "Dune", author: "Frank Herbert")
+        first.insert(book)
+        let shelf = Shelf(name: "Favourites")
+        first.insert(shelf)
+        shelf.add(book)
+        try first.save()
+
+        let before = LibrarySnapshot.take(from: first)
+        #expect(before.count == 4)   // book, shelf, section, placement
+
+        let second = ModelContext(container)
+        let copy = try #require(try second.fetch(FetchDescriptor<Book>()).first)
+        copy.title = "Dune Messiah"
+        try second.save()
+
+        #expect(LibrarySnapshot.take(from: ModelContext(container)) != before)
+    }
+
+    @Test func monitorSymbolFollowsTheLatestEvents() {
+        let monitor = SyncMonitor.shared
+        let saved = (monitor.entries, monitor.importCount, monitor.localOnlyReason, monitor.hasAccount)
+        defer { (monitor.entries, monitor.importCount, monitor.localOnlyReason, monitor.hasAccount) = saved }
+        monitor.entries = []
+        monitor.hasAccount = true
+        monitor.localOnlyReason = nil
+        monitor.importCount = 0
+
+        #expect(monitor.symbolName == "icloud")
+        monitor.record(entry(.setup))
+        #expect(monitor.symbolName == "checkmark.icloud")
+        monitor.record(entry(.export, ended: nil))
+        #expect(monitor.symbolName == "arrow.triangle.2.circlepath.icloud")
+
+        monitor.entries = []
+        monitor.record(entry(.import))
+        #expect(monitor.importCount == 1)
+        monitor.record(entry(.export, succeeded: false))
+        #expect(monitor.symbolName == "exclamationmark.icloud")
+
+        monitor.hasAccount = false
+        #expect(monitor.symbolName == "icloud.slash")
+        #expect(monitor.summary == "Not signed in to iCloud")
+
+        monitor.localOnlyReason = "No entitlement"
+        #expect(monitor.summary == "Not syncing")
     }
 }

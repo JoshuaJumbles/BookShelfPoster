@@ -21,10 +21,10 @@ final class BookAsset {
         }
     }
 
-    var face: Face
-    var source: Source
-    @Attribute(.externalStorage) var imageData: Data
-    var createdAt: Date
+    var face: Face = Face.frontCover
+    var source: Source = Source.catalogue
+    @Attribute(.externalStorage) var imageData: Data = Data()
+    var createdAt: Date = Date.now
     var book: Book?
 
     init(face: Face, source: Source, imageData: Data, createdAt: Date = .now) {

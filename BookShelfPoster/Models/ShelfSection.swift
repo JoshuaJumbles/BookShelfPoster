@@ -11,13 +11,19 @@ final class ShelfSection {
         case author, title
     }
 
-    var name: String
-    var order: Int
-    var sort: Sort
+    var name: String = ""
+    var order: Int = 0
+    var sort: Sort = Sort.manual
     var shelf: Shelf?
 
     @Relationship(deleteRule: .nullify, inverse: \ShelfPlacement.section)
-    var placements: [ShelfPlacement] = []
+    var placements: [ShelfPlacement]? = []
+
+    /// The relationship as a plain array; iCloud sync needs it optional.
+    var placementList: [ShelfPlacement] {
+        get { placements ?? [] }
+        set { placements = newValue }
+    }
 
     init(name: String, order: Int, sort: Sort = .manual) {
         self.name = name
@@ -28,7 +34,7 @@ final class ShelfSection {
     /// The section's books as they appear on the shelf. A sorted section
     /// keeps its hand-arranged order underneath, ready for switching back.
     var orderedPlacements: [ShelfPlacement] {
-        let manual = placements.sorted { $0.order < $1.order }
+        let manual = placementList.sorted { $0.order < $1.order }
         switch sort {
         case .manual:
             return manual
@@ -42,7 +48,7 @@ final class ShelfSection {
     /// List-style reordering, with the same semantics as `onMove`. Only
     /// meaningful while the section is sorted by hand.
     func move(fromOffsets offsets: IndexSet, toOffset destination: Int) {
-        let ordered = placements.sorted { $0.order < $1.order }
+        let ordered = placementList.sorted { $0.order < $1.order }
         let moving = offsets.map { ordered[$0] }
         var remaining = ordered.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
         remaining.insert(contentsOf: moving, at: destination - offsets.filter { $0 < destination }.count)

@@ -21,7 +21,7 @@ struct LibraryImporter {
 
         let coverURL = item.artworkURL(maxDimension: Self.storedCoverDimension)
         if let data = try? await catalogue.imageData(from: coverURL) {
-            book.assets.append(BookAsset(face: .frontCover, source: .catalogue, imageData: data))
+            book.assetList.append(BookAsset(face: .frontCover, source: .catalogue, imageData: data))
         }
         book.pageCount = await catalogue.pageCount(title: item.title, author: item.author)
         return book

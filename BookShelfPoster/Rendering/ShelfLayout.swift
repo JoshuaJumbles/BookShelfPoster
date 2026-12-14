@@ -7,6 +7,21 @@ struct ShelfLayout: Equatable, Sendable {
     struct Item: Equatable, Sendable {
         var dimensions: BookDimensions
         var display: ShelfPlacement.Display
+        /// Which section the book belongs to. A change of group between
+        /// neighbours leaves a gap on the shelf.
+        var group: Int = 0
+    }
+
+    /// An unbroken run of one section's books along a row.
+    struct Span: Equatable, Sendable {
+        var group: Int
+        var minX: Double
+        var maxX: Double
+        /// Whether this is where the section begins.
+        var startsGroup: Bool
+        /// Right-hand limit for a label under this run: the start of the
+        /// next section on the row, or the end of the row.
+        var labelLimit: Double
     }
 
     struct Slot: Equatable, Sendable {
@@ -24,6 +39,7 @@ struct ShelfLayout: Equatable, Sendable {
         /// The shelf board beneath it.
         var board: CGRect
         var slots: [Slot]
+        var spans: [Span] = []
 
         var floorY: Double { cubby.maxY }
     }
@@ -35,6 +51,9 @@ struct ShelfLayout: Equatable, Sendable {
         static let clearance = 0.7
         static let gap = 0.02
         static let faceOutGap = 0.25
+        /// Space between sections at real size, and the least it shrinks to.
+        static let sectionGap = 1.4
+        static let minimumSectionGap = 0.3
         static let leanAngle = 9 * Double.pi / 180
     }
 
@@ -69,14 +88,18 @@ struct ShelfLayout: Equatable, Sendable {
         func pack(_ scale: Double) -> [[Slot]] {
             var rows: [[Slot]] = [[]]
             var x = 0.0
+            let sectionGap = max(Metrics.sectionGap * scale, Metrics.minimumSectionGap)
             for (index, item) in items.enumerated() {
                 let width = footprint(of: item) * scale
-                if x + width > innerWidth, !rows[rows.count - 1].isEmpty {
+                let startsSection = index > 0 && items[index - 1].group != item.group
+                var lead = startsSection && !rows[rows.count - 1].isEmpty ? sectionGap : 0
+                if x + lead + width > innerWidth, !rows[rows.count - 1].isEmpty {
                     rows.append([])
                     x = 0
+                    lead = 0
                 }
-                rows[rows.count - 1].append(Slot(index: index, x: x))
-                x += width
+                rows[rows.count - 1].append(Slot(index: index, x: x + lead))
+                x += lead + width
             }
             return rows
         }
@@ -97,16 +120,30 @@ struct ShelfLayout: Equatable, Sendable {
 
         let rows = packed.enumerated().map { rowIndex, slots in
             let y = top + Double(rowIndex) * rowHeight(scale)
+            let placed = slots.map { slot in
+                let item = items[slot.index]
+                let height = item.dimensions.height * scale
+                return Slot(index: slot.index, x: left + slot.x,
+                            frame: CGRect(x: left + slot.x, y: y + cubbyHeight - height,
+                                          width: footprint(of: item) * scale, height: height))
+            }
+            var spans: [Span] = []
+            for slot in placed {
+                let group = items[slot.index].group
+                if let last = spans.indices.last, spans[last].group == group {
+                    spans[last].maxX = slot.frame.maxX
+                } else {
+                    if let last = spans.indices.last { spans[last].labelLimit = slot.frame.minX }
+                    let startsGroup = slot.index == 0 || items[slot.index - 1].group != group
+                    spans.append(Span(group: group, minX: slot.frame.minX, maxX: slot.frame.maxX,
+                                      startsGroup: startsGroup, labelLimit: left + innerWidth))
+                }
+            }
             return Row(
                 cubby: CGRect(x: left, y: y, width: innerWidth, height: cubbyHeight),
                 board: CGRect(x: left, y: y + cubbyHeight, width: innerWidth, height: Metrics.board),
-                slots: slots.map { slot in
-                    let item = items[slot.index]
-                    let height = item.dimensions.height * scale
-                    return Slot(index: slot.index, x: left + slot.x,
-                                frame: CGRect(x: left + slot.x, y: y + cubbyHeight - height,
-                                              width: footprint(of: item) * scale, height: height))
-                }
+                slots: placed,
+                spans: spans
             )
         }
         return ShelfLayout(

@@ -70,9 +70,11 @@ struct ModelTests {
     @Test func listStyleMoveMatchesOnMoveSemantics() throws {
         let shelf = shelf(with: ["A", "B", "C", "D"], in: try makeContext())
 
-        shelf.move(fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        let section = try #require(shelf.orderedSections.first)
+
+        section.move(fromOffsets: IndexSet(integer: 0), toOffset: 3)
         #expect(titles(on: shelf) == ["B", "C", "A", "D"])
-        shelf.move(fromOffsets: IndexSet(integer: 3), toOffset: 0)
+        section.move(fromOffsets: IndexSet(integer: 3), toOffset: 0)
         #expect(titles(on: shelf) == ["D", "B", "C", "A"])
     }
 

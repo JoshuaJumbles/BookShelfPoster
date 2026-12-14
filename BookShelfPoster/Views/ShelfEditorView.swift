@@ -60,11 +60,14 @@ struct ShelfEditorView: View {
                     Picker("Poster size", selection: $shelf.posterSize) {
                         ForEach(PosterSize.allCases) { Text($0.rawValue) }
                     }
+                    Toggle("Section labels", isOn: $shelf.showsSectionLabels)
                 }
             }
         }
+        .onAppear { shelf.adoptUnsectioned() }
         .sheet(isPresented: $isChoosingBooks) {
             ShelfBooksView(shelf: shelf)
+                .presentationSizing(.page)
         }
         .sheet(item: $exported) { ExportResultView(output: $0) }
         .overlay {
@@ -132,7 +135,12 @@ struct ShelfEditorView: View {
             "\(placement.book?.persistentModelID.hashValue ?? 0):\(placement.display.rawValue)"
                 + ":\(placement.book?.assets.count ?? 0):\(placement.book?.pageCount ?? 0)"
         }
-        return ([shelf.finish.rawValue, shelf.posterSize.rawValue, "\(Int(ppi * 100))"] + books)
+        // A separator between sections, so moving a book across one redraws.
+        let sections = shelf.orderedSections.map { section in
+            "\(section.name):\(section.placements.count)"
+        }
+        return ([shelf.finish.rawValue, shelf.posterSize.rawValue, "\(Int(ppi * 100))",
+                 "\(shelf.showsSectionLabels)"] + sections + books)
             .joined(separator: "|")
     }
 
@@ -193,16 +201,37 @@ private struct SelectionBar: View {
             Text(placement.book?.title ?? "")
                 .font(.headline)
                 .lineLimit(1)
+            if shelf.sections.count > 1, let section = shelf.section(of: placement) {
+                Text(section.sort == .manual ? section.name : "\(section.name) · sorted by \(section.sort.displayName.lowercased())")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             HStack(spacing: 16) {
                 Button("Move left", systemImage: "arrow.left") { shelf.move(placement, by: -1) }
-                    .disabled(placement.order == 0)
+                    .disabled(!shelf.canMove(placement, by: -1))
                 Picker("Pose", selection: $placement.display) {
                     ForEach(ShelfPlacement.Display.allCases, id: \.self) { Text($0.displayName) }
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 360)
                 Button("Move right", systemImage: "arrow.right") { shelf.move(placement, by: 1) }
-                    .disabled(placement.order >= shelf.placements.count - 1)
+                    .disabled(!shelf.canMove(placement, by: 1))
+                if shelf.sections.count > 1 {
+                    Menu("Move to section", systemImage: "folder") {
+                        let current = shelf.section(of: placement)
+                        ForEach(shelf.orderedSections) { section in
+                            Button {
+                                shelf.move(placement, to: section)
+                            } label: {
+                                if section === current {
+                                    Label(section.name, systemImage: "checkmark")
+                                } else {
+                                    Text(section.name)
+                                }
+                            }
+                        }
+                    }
+                }
                 Button("Remove from shelf", systemImage: "trash", role: .destructive, action: remove)
             }
             .labelStyle(.iconOnly)

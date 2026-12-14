@@ -13,15 +13,21 @@ struct ShelfScene {
         /// A straightened photo of the real spine, if the user took one.
         var spine: UIImage?
         var palette: SpinePalette
+        /// Index into `sectionNames`.
+        var section: Int = 0
     }
 
     var posterSize: CGSize
     var finish: Shelf.Finish
     var books: [Book]
+    /// Names of the shelf's sections, indexed by `Book.section`.
+    var sectionNames: [String] = []
+    /// Whether section names are drawn on the shelf edge.
+    var showsSectionLabels = false
 
     var layout: ShelfLayout {
         ShelfLayout.compute(
-            items: books.map { ShelfLayout.Item(dimensions: $0.dimensions, display: $0.display) },
+            items: books.map { ShelfLayout.Item(dimensions: $0.dimensions, display: $0.display, group: $0.section) },
             posterSize: posterSize
         )
     }
